@@ -58,24 +58,24 @@ const T={buy:'فاتورة شراء',in:'سند قبض',out:'سند صرف',ret:
 const IT=['حلق','خاتم','سلسال','تعليقه','طقم','معاضد','مزنط','غوايش','حلق اسباني','زمام','كف','اساور','اساور وخواتم','سبايك','جنيهات'];
 const PG={home:'الرئيسية',sum:'الملخص',buy:'فاتورة شراء',in:'سند قبض',out:'سند صرف',ret:'ترجيع مشتريات',tk:'تسكيرات ذهب',st:'كشف حساب',log:'سجل العمليات',items:'الأصناف',set:'الفروع والموردون'};
 let D={br:['الفرع الرئيسي'],sup:[],docs:[]},page='home',lines=[],f={b:'',s:'',a:'',z:''},msg='';
-let db=null,cloud='load',sent={},q=Promise.resolve(),wait=0,latest=null,uid=0,authUser=null;
+let db=null,cloud='load',cloudError='',sent={},q=Promise.resolve(),wait=0,latest=null,uid=0,authUser=null;
 const local=()=>{if(!authUser)return;try{localStorage['zg_'+authUser.id]=JSON.stringify(D)}catch(e){}};
 const status=t=>{const e=document.getElementById('cs');if(e)e.textContent=t};
 const records=()=>{const o={meta:{br:D.br,sup:D.sup,seq:D.seq||{},del:D.del||[],items:D.items||[]}};D.docs.forEach((d,i)=>{d.id=d.id||'r'+Date.now().toString(36)+(uid++)+Math.random().toString(36).slice(2,7);d.o=d.o||Date.now()+i/1e4;o[d.id]=d});return o};
 function push(){if(!db)return;const now=records(),ops=[];for(const k in now){const j=JSON.stringify(now[k]);if(sent[k]!==j){sent[k]=j;ops.push([k,JSON.parse(j)])}}for(const k in sent)if(!now[k]){delete sent[k];ops.push([k,null])}
-ops.forEach(([k,x])=>{wait++;status('جاري الحفظ في السحابة…');q=q.then(()=>x?db.doc('zg/'+k).set(x):db.doc('zg/'+k).delete()).then(()=>{if(!--wait){status('محفوظ في السحابة ✓');if(latest)apply(latest)}},()=>{wait--;delete sent[k];status('تعذر الحفظ في السحابة. لو دخولك للعرض فقط فالتعديل لا يُحفظ، وإلا فتأكد من الإنترنت وخذ نسخة احتياطية.')})})}
+ops.forEach(([k,x])=>{wait++;status('جاري الحفظ في السحابة…');q=q.then(()=>x?db.doc('zg/'+k).set(x):db.doc('zg/'+k).delete()).then(()=>{if(!--wait){cloud='on';cloudError='';status('محفوظ في السحابة ✓');if(latest)apply(latest)}},e=>{wait--;delete sent[k];cloud='err';cloudError=e?.message||String(e);status('تعذر الحفظ في السحابة: '+cloudError+'. خذ نسخة احتياطية قبل إعادة المحاولة.')})})}
 const save=()=>{local();push()};
 function apply(docs){latest=null;const meta=docs.find(x=>x.id=='meta');if(!meta)return;const ed=f.ed!=null?D.docs[f.ed]?.id:null,vw=D.docs[f.id]?.id,m=JSON.parse(JSON.stringify(meta.data()));
 D={...m,docs:docs.filter(x=>x.id!='meta').map(x=>JSON.parse(JSON.stringify(x.data()))).sort((a,b)=>a.o-b.o)};sent={};const r=records();for(const k in r)sent[k]=JSON.stringify(r[k]);
 if(ed){const i=D.docs.findIndex(d=>d.id==ed);f.ed=i<0?null:i}if(vw)f.id=Math.max(0,D.docs.findIndex(d=>d.id==vw));local();if(!lines.length&&f.ed==null&&!T[page])render()}
-function connect(){status('جاري الاتصال بالسحابة…');const userId=authUser.id;
+function connect(){cloud='load';cloudError='';status('جاري الاتصال بالسحابة…');const userId=authUser.id;
 db={
 doc(path){const id=path.slice(3);return{
 async set(data){const{error}=await supabaseClient.from('zg').upsert({id,user_id:userId,data},{onConflict:'id'});if(error)throw error},
 async delete(){const{error}=await supabaseClient.from('zg').delete().eq('id',id).eq('user_id',userId);if(error)throw error}
 }},
 collection(){return{onSnapshot(callback,onError){
-let active=true;const fail=e=>{if(active){cloud='err';status('تعذر الاتصال بالسحابة: '+(e.message||e));if(onError)onError(e)}};
+let active=true;const fail=e=>{if(active){cloud='err';cloudError=e?.message||String(e);status('تعذر الاتصال بالسحابة: '+cloudError);if(onError)onError(e)}};
 const emit=async()=>{try{const{data,error}=await supabaseClient.from('zg').select('id,data').order('id');if(error)return fail(error);if(active)callback({metadata:{fromCache:false},docs:data.map(x=>({id:x.id,data:()=>x.data}))})}catch(e){fail(e)}};
 const channel=supabaseClient.channel('zg-'+userId).on('postgres_changes',{event:'*',schema:'public',table:'zg',filter:'user_id=eq.'+userId},emit).subscribe(s=>{if(s==='SUBSCRIBED')emit();else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')fail(new Error('تعذر الاشتراك في تحديثات قاعدة البيانات'))});
 return()=>{active=false;supabaseClient.removeChannel(channel)}
@@ -83,7 +83,7 @@ return()=>{active=false;supabaseClient.removeChannel(channel)}
 };
 db.collection('zg').onSnapshot(snap=>{const first=cloud=='load';cloud='on';if(wait){latest=snap.docs;return}
 const none=!snap.docs.some(x=>x.id=='meta');if(first&&none){push();return}
-apply(snap.docs);if(!wait)status('محفوظ في السحابة ✓')},e=>{cloud='err';status('فشل اتصال قاعدة البيانات: '+(e?.message||String(e))+' — راجع تنفيذ schema.sql ومفاتيح Supabase.')})}
+apply(snap.docs);if(!wait){cloud='on';cloudError='';status('محفوظ في السحابة ✓')}},e=>{cloud='err';cloudError=e?.message||String(e);status('فشل اتصال قاعدة البيانات: '+cloudError+' — راجع تنفيذ schema.sql ومفاتيح Supabase.')})}
 const $=id=>document.getElementById(id),v=id=>$(id)?$(id).value.trim():'';
 const E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const n=x=>(+x||0).toLocaleString('en',{maximumFractionDigits:3});
@@ -191,7 +191,7 @@ else h+=`<div class="box"><h2>الفروع</h2><p>${D.br.map(E).join('، ')}</p>
 <div class="box"><h2>نسخة احتياطية</h2><p>انسخ النص واحفظه في ملف. للاستعادة الصقه ثم اضغط استعادة (يستبدل البيانات الحالية).</p><input id="bk" style="width:100%" value="${E(JSON.stringify(D))}"><p><button data-a="restore">استعادة</button></p>${oldCopy()}</div>`;
 $('m').innerHTML=h}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,i=+t.dataset.i;
-if(['save','del','void','br','sup','itm','itmx','restore','edit'].includes(a)&&(cloud=='load'||cloud=='err')){status('انتظر حتى يكتمل الاتصال بالسحابة، ثم حاول مرة أخرى.');t.textContent='جاري الاتصال بالسحابة، اضغط مرة أخرى';return}
+if(['save','del','void','br','sup','itm','itmx','restore','edit'].includes(a)&&(cloud=='load'||cloud=='err')){if(cloud=='err'){status('الاتصال فشل: '+(cloudError||'سبب غير معروف')+'. بعد تصحيح الإعدادات حدّث الصفحة لإعادة الاتصال.')}else{status('الاتصال بالسحابة ما زال جاريًا. انتظر حتى تظهر رسالة «محفوظ في السحابة ✓» ثم حاول مرة أخرى.')}t.textContent='البيانات لم تُرسل؛ حاول مجددًا بعد استعادة الاتصال';return}
 const err=x=>{let p=$('er');if(!p){p=document.createElement('p');p.id='er';p.setAttribute('role','alert');t.after(p)}p.textContent=x};
 if(a=='go'){page=t.dataset.p;lines=[];f.ed=null;render()}
 else if(a=='edit'){const d=D.docs[i];f.ed=i;lines=d.lines.map(l=>({...l}));page=d.t=='move'?'home':d.t;render();['dt','b','to','s','ref','note','cash','pm','sk','pr','val'].forEach(k=>{if($(k))$(k).value=d[k]??''});if($('sk')&&!['18','21','22','24'].includes(d.sk)){$('skf').value=d.sk||'';$('sk').value='21'}$('dt').scrollIntoView()}
@@ -243,7 +243,7 @@ window.startEmeraldApp=function(user){
   render();connect();
 };
 window.stopEmeraldApp=function(){
-  authUser=null;db=null;D={br:['الفرع الرئيسي'],sup:[],docs:[]};cloud='load';sent={};wait=0;latest=null;
+  authUser=null;db=null;D={br:['الفرع الرئيسي'],sup:[],docs:[]};cloud='load';cloudError='';sent={};wait=0;latest=null;
 };
 </script>
 <script>
