@@ -173,6 +173,7 @@ return `<div class="box np"><div class="g">${sel('hb','الفرع',opt(D.br,f.hb
 <div class="k">${card('صافي مشتريات الفترة (جم 24)',bw,'log')}${card('أجور الفترة (ريال)',wg,'log')}${card('متوسط الأجور للجرام',bw?wg/bw:0,'log')}${card('عدد العمليات',cnt,'log')}</div>
 <div class="c">${box('المخزون حسب الصنف (جم)',bars(it))}${box('المخزون حسب العيار (جم)',bars(kt))}${box('ذهب الموردين حسب المورد (جم 24)',bars(sp))}${box('المشتريات آخر 6 أشهر بها حركة (جم 24)',months)}</div>`}
 function oldCopy(){let o;try{o=localStorage.zg_old}catch(e){}return o?`<p>بيانات كانت على هذا الجهاز قبل المزامنة (انسخها إذا احتجتها):</p><input style="width:100%" readonly value="${E(o)}">`:''}
+function mng(k,title){return `<div class="box np"><h2>${title}</h2>${D[k].map((x,i)=>`<p><input id="mn-${k}${i}" value="${E(x)}"> <button data-a="ren" data-k="${k}" data-i="${i}">حفظ الاسم</button> <button data-a="rmn" data-k="${k}" data-i="${i}">حذف</button></p>`).join('')||'<p>لا يوجد</p>'}</div>`}
 let hist=[],cur={page:'home'},backing=false;
 function render(){if(!backing&&page!=cur.page&&!(page=='view'&&T[cur.page]))hist.push(cur);backing=false;cur={page,s:f.s,b:f.b,id:f.id};if(!D.br.includes(f.b))f.b=D.br[0];
 $('nav').innerHTML=Object.entries(PG).map(([k,l])=>`<button data-a="go" data-p="${k}" class="${page==k?'on':''}">${l}</button>`).join('');
@@ -187,11 +188,11 @@ else if(page=='tk')h+=tkPage();
 else if(page=='view')h+=view(f.id);
 else if(page=='log')h+=`<div class="box"><h2>سجل العمليات</h2>${tbl(['الرقم','التاريخ','النوع','الفرع','المورد','الوزن','المبلغ','وقت الإدخال',''],D.docs.map((d,i)=>row([d.no,d.dt,T[d.t],E(d.b)+(d.to?' ← '+E(d.to):''),E(d.s),n(gross(d)),n(TK.includes(d.t)?d.val:d.cash),d.at+(d.mod?'<br>عُدّل '+d.mod:''),`<button data-a="view" data-i="${i}">عرض وطباعة</button> ${d.void?'':`<button data-a="edit" data-i="${i}">تعديل</button> `}<button data-a="del" data-i="${i}">حذف</button> ${d.void?'ملغى':`<button data-a="void" data-i="${i}">إلغاء</button>`}`],d.void?'x':'')).reverse())}<h2>المحذوفات</h2>${tbl(['الرقم','التاريخ','النوع','المورد','الوزن','المبلغ','وقت الحذف'],(D.del||[]).map(d=>row([d.no,d.dt,T[d.t],E(d.s),n(d.w),n(TK.includes(d.t)?d.val:d.cash),d.at])).reverse())}</div>`;
 else if(page=='items')h+=`<div class="box"><h2>الأصناف</h2><p>${[...IT,...(D.items||[])].map(E).join('، ')}</p>${inp('ni','اسم صنف جديد')}<p><button class="p" data-a="itm">إضافة صنف</button></p>${(D.items||[]).map((x,i)=>`<button data-a="itmx" data-i="${i}">حذف ${E(x)}</button> `).join('')}</div>`;
-else h+=`<div class="box"><h2>الفروع</h2><p>${D.br.map(E).join('، ')}</p>${inp('nb','اسم الفرع')}<p><button class="p" data-a="br">إضافة فرع</button></p><h2>الموردون</h2><p>${D.sup.map(E).join('، ')||'أضف أول مورد'}</p>${inp('ns','اسم المورد')}<p><button class="p" data-a="sup">إضافة مورد</button></p></div>
+else h+=mng('br','تعديل أو حذف الفروع')+mng('sup','تعديل أو حذف الموردين')+`<div class="box"><h2>الفروع</h2><p>${D.br.map(E).join('، ')}</p>${inp('nb','اسم الفرع')}<p><button class="p" data-a="br">إضافة فرع</button></p><h2>الموردون</h2><p>${D.sup.map(E).join('، ')||'أضف أول مورد'}</p>${inp('ns','اسم المورد')}<p><button class="p" data-a="sup">إضافة مورد</button></p></div>
 <div class="box"><h2>نسخة احتياطية</h2><p>انسخ النص واحفظه في ملف. للاستعادة الصقه ثم اضغط استعادة (يستبدل البيانات الحالية).</p><input id="bk" style="width:100%" value="${E(JSON.stringify(D))}"><p><button data-a="restore">استعادة</button></p>${oldCopy()}</div>`;
 $('m').innerHTML=h}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,i=+t.dataset.i;
-if(['save','del','void','br','sup','itm','itmx','restore','edit'].includes(a)&&(cloud=='load'||cloud=='err')){if(cloud=='err'){status('الاتصال فشل: '+(cloudError||'سبب غير معروف')+'. بعد تصحيح الإعدادات حدّث الصفحة لإعادة الاتصال.')}else{status('الاتصال بالسحابة ما زال جاريًا. انتظر حتى تظهر رسالة «محفوظ في السحابة ✓» ثم حاول مرة أخرى.')}t.textContent='البيانات لم تُرسل؛ حاول مجددًا بعد استعادة الاتصال';return}
+if(['save','del','void','br','sup','itm','itmx','ren','rmn','restore','edit'].includes(a)&&(cloud=='load'||cloud=='err')){if(cloud=='err'){status('الاتصال فشل: '+(cloudError||'سبب غير معروف')+'. بعد تصحيح الإعدادات حدّث الصفحة لإعادة الاتصال.')}else{status('الاتصال بالسحابة ما زال جاريًا. انتظر حتى تظهر رسالة «محفوظ في السحابة ✓» ثم حاول مرة أخرى.')}t.textContent='البيانات لم تُرسل؛ حاول مجددًا بعد استعادة الاتصال';return}
 const err=x=>{let p=$('er');if(!p){p=document.createElement('p');p.id='er';p.setAttribute('role','alert');t.after(p)}p.textContent=x};
 if(a=='go'){page=t.dataset.p;lines=[];f.ed=null;render()}
 else if(a=='edit'){const d=D.docs[i];f.ed=i;lines=d.lines.map(l=>({...l}));page=d.t=='move'?'home':d.t;render();['dt','b','to','s','ref','note','cash','pm','sk','pr','val'].forEach(k=>{if($(k))$(k).value=d[k]??''});if($('sk')&&!['18','21','22','24'].includes(d.sk)){$('skf').value=d.sk||'';$('sk').value='21'}$('dt').scrollIntoView()}
@@ -215,6 +216,10 @@ else if(a=='view'){f.id=i;page='view';render()}
 else if(a=='void'){if(t.dataset.ok){D.docs[i].void=1;if(neg()){delete D.docs[i].void;msg=NEG}save();render()}else{t.dataset.ok=1;t.textContent='تأكيد الإلغاء'}}
 else if(a=='itm'){const x=v('ni');if(!x||IT.includes(x)||(D.items||[]).includes(x))return err('اكتب اسم صنف جديد.');(D.items=D.items||[]).push(x);save();render()}
 else if(a=='itmx'){D.items.splice(i,1);save();render()}
+else if(a=='ren'||a=='rmn'){const K2=t.dataset.k,L=D[K2],old=L[i],keys=K2=='br'?['b','to']:['s'];
+if(a=='ren'){const x=($('mn-'+K2+i).value||'').trim();if(!x||L.includes(x))return err('اكتب اسماً جديداً غير مكرر.');L[i]=x;D.docs.forEach(d=>keys.forEach(k=>{if(d[k]==old)d[k]=x}));if(f.s==old)f.s=x;if(f.b==old)f.b=x}
+else{if(D.docs.some(d=>keys.some(k=>d[k]==old)))return err('لا يمكن الحذف لأن عليه عمليات مسجلة. تقدر تعدّل الاسم.');if(K2=='br'&&L.length<2)return err('لازم يفضل فرع واحد على الأقل.');if(!t.dataset.ok){t.dataset.ok=1;t.textContent='تأكيد الحذف';return}L.splice(i,1)}
+save();render()}
 else if(a=='br'||a=='sup'){const x=v(a=='br'?'nb':'ns'),L=D[a];if(!x||L.includes(x))return err('اكتب اسماً جديداً.');L.push(x);save();render()}
 else if(a=='restore'){try{const x=JSON.parse(v('bk'));if(!x.br||!x.docs||!x.sup)throw 0;D=x;save();msg='تمت الاستعادة.'}catch(_){msg='النص غير صالح.'}render()}});
 document.addEventListener('change',e=>{const k={fs:'s',fb:'b',fa:'a',fz:'z',hb:'hb',hp:'hp'}[e.target.id];if(k){f[k]=e.target.value;render()}});
