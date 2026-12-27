@@ -224,9 +224,9 @@ const cloudDb={doc:path=>{const id=path.split('/')[1];return{set:async data=>ok(
 collection:()=>({onSnapshot:(cb,err)=>{const load=()=>all().then(r=>cb({docs:r.map(x=>({id:x.id,data:()=>x.data})),metadata:{fromCache:false}}),err);let t;const soon=()=>{clearTimeout(t);t=setTimeout(load,500)};
 sb.channel('r').on('postgres_changes',{event:'*',schema:'public',table:'records'},soon).subscribe();window.addEventListener('focus',soon);load()}})};
 const clear=()=>{try{localStorage.removeItem('zg');localStorage.removeItem('zg_old')}catch(e){}};
-async function start(){const me=await sb.from('members').select('role').maybeSingle();if(me.error){g('le').textContent='تعذر التحقق من صلاحية المستخدم: '+me.error.message;return}if(!me.data||me.data.role!=='admin'){await sb.auth.signOut();g('le').textContent='هذا الحساب ليس حساب المدير الوحيد. تأكد من إنشاء admin@zomorod.app وتشغيل users.sql.';return}
+async function start(){const me=await sb.from('members').select('role').maybeSingle();if(me.error){g('le').textContent='تعذر التحقق من صلاحية المستخدم: '+me.error.message;return}if(!me.data||me.data.role!=='admin'){await sb.auth.signOut();g('le').textContent='هذا الحساب ليس حساب المدير الوحيد. تأكد من إنشاء حسابك وتشغيل users.sql.';return}
 g('login').hidden=true;g('appbox').hidden=false;window.claude={use:async()=>cloudDb};const s=document.createElement('script');s.textContent=g('app').textContent;document.body.appendChild(s)}
-g('lb').onclick=async()=>{g('le').textContent='';const u=g('lu').value.trim().toLowerCase();if(u!=='admin'){g('le').textContent='الموقع مخصص لحساب admin فقط.';return}const r=await sb.auth.signInWithPassword({email:'admin@zomorod.app',password:g('lp').value});if(r.error)g('le').textContent='اسم المستخدم أو كلمة السر غير صحيحة.';else{clear();start()}};
+g('lb').onclick=async()=>{g('le').textContent='';const u=g('lu').value.trim().toLowerCase();if(u!=='admin'){g('le').textContent='الموقع مخصص لحساب admin فقط.';return}const r=await sb.auth.signInWithPassword({email:'a.osama2007771@gmail.com',password:g('lp').value});if(r.error)g('le').textContent='اسم المستخدم أو كلمة السر غير صحيحة.';else{clear();start()}};
 g('lp').onkeydown=e=>{if(e.key=='Enter')g('lb').click()};
 g('lo').onclick=async()=>{await sb.auth.signOut();clear();location.reload()};
 sb.auth.getSession().then(r=>{if(r.data.session)start();else clear()});

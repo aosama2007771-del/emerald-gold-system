@@ -6,7 +6,7 @@
 
 1. افتح **SQL Editor** في مشروع Supabase وشغّل `setup.sql` مرة واحدة.
 2. أوقف التسجيل العام من **Authentication → Settings**.
-3. من **Authentication → Users → Add user** أنشئ مستخدمًا واحدًا بالبريد `admin@zomorod.app` مع تفعيل **Auto Confirm**، واختر كلمة مرور قوية. اسم الدخول في الموقع هو `admin`.
+3. من **Authentication → Users → Add user** أنشئ حسابك بالبريد `a.osama2007771@gmail.com` مع تفعيل **Auto Confirm**، واختر كلمة مرور قوية. اسم الدخول في الموقع هو `admin`.
 4. شغّل `users.sql` لإسناد دور المدير لهذا المستخدم. إذا سبق تشغيل إعداد النسخة ذات حساب المالك، فإن `setup.sql` يحذف عضوية العرض من جدول الموقع ويقصر الصلاحية على المدير.
 5. رابط الموقع: https://aosama2007771-del.github.io/emerald-gold-system/
 
