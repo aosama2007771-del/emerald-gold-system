@@ -8,6 +8,7 @@ create table if not exists public.zg (
 create index if not exists zg_user_id_idx on public.zg (user_id);
 
 alter table public.zg enable row level security;
+grant select, insert, update, delete on public.zg to authenticated;
 
 drop policy if exists "Users can manage their own gold records" on public.zg;
 create policy "Users can manage their own gold records"

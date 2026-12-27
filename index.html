@@ -76,14 +76,14 @@ async delete(){const{error}=await supabaseClient.from('zg').delete().eq('id',id)
 }},
 collection(){return{onSnapshot(callback,onError){
 let active=true;const fail=e=>{if(active){cloud='err';status('تعذر الاتصال بالسحابة: '+(e.message||e));if(onError)onError(e)}};
-const emit=async()=>{const{data,error}=await supabaseClient.from('zg').select('id,data').order('id');if(error)return fail(error);if(active)callback({metadata:{fromCache:false},docs:data.map(x=>({id:x.id,data:()=>x.data}))})};
+const emit=async()=>{try{const{data,error}=await supabaseClient.from('zg').select('id,data').order('id');if(error)return fail(error);if(active)callback({metadata:{fromCache:false},docs:data.map(x=>({id:x.id,data:()=>x.data}))})}catch(e){fail(e)}};
 const channel=supabaseClient.channel('zg-'+userId).on('postgres_changes',{event:'*',schema:'public',table:'zg',filter:'user_id=eq.'+userId},emit).subscribe(s=>{if(s==='SUBSCRIBED')emit();else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')fail(new Error('تعذر الاشتراك في تحديثات قاعدة البيانات'))});
 return()=>{active=false;supabaseClient.removeChannel(channel)}
 }}}
 };
 db.collection('zg').onSnapshot(snap=>{const first=cloud=='load';cloud='on';if(wait){latest=snap.docs;return}
 const none=!snap.docs.some(x=>x.id=='meta');if(first&&none){push();return}
-apply(snap.docs);if(!wait)status('محفوظ في السحابة ✓')},()=>{cloud='err';status('تعذر الاتصال بقاعدة البيانات. تحقق من إعداد SQL واتصال الإنترنت.')})}
+apply(snap.docs);if(!wait)status('محفوظ في السحابة ✓')},e=>{cloud='err';status('فشل اتصال قاعدة البيانات: '+(e?.message||String(e))+' — راجع تنفيذ schema.sql ومفاتيح Supabase.')})}
 const $=id=>document.getElementById(id),v=id=>$(id)?$(id).value.trim():'';
 const E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const n=x=>(+x||0).toLocaleString('en',{maximumFractionDigits:3});
